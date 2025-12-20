@@ -10,31 +10,41 @@ router.post("/", authMiddleware, async (req, res) => {
     return res.status(400).json({ message: "User ID required" });
   }
 
+  // Check if chat already exists
   let chat = await Chat.findOne({
     isGroupChat: false,
-    users: { $all: [req.user._id, userId] }
+    users: { $all: [req.user.id, userId] },
   })
     .populate("users", "-password")
     .populate("latestMessage");
 
-  if (chat) return res.status(200).json(chat);
+  if (chat) {
+    return res.status(200).json(chat);
+  }
 
+  // Create new chat
   const newChat = await Chat.create({
     chatName: "sender",
     isGroupChat: false,
-    users: [req.user._id, userId]
+    users: [req.user.id, userId],
   });
 
   const fullChat = await Chat.findById(newChat._id)
     .populate("users", "-password");
 
+  // 🔥 SOCKET EMIT TO BOTH USERS
+  const io = req.app.get("io");
+  fullChat.users.forEach(u => {
+    io.to(u._id.toString()).emit("newChat", fullChat);
+  });
+  
   res.status(201).json(fullChat);
 });
 
 
 router.get("/", authMiddleware, async (req, res) => {
   const chats = await Chat.find({
-    users: { $elemMatch: { $eq: req.user._id } }
+    users: { $elemMatch: { $eq: req.user.id } }
   })
     .populate("users", "-password")
     .populate("admin", "-password")

@@ -3,6 +3,7 @@ const User = require('../models/User.js');
 const router = express.Router();
 const { authMiddleware, generateToken } = require('../middleware/authMiddleware.js');
 
+
 // Create Person
 router.post('/signup', async (req, res) => {
     try {
@@ -10,6 +11,8 @@ router.post('/signup', async (req, res) => {
         const newUser = new User(data);
         const response = await newUser.save();
         console.log('Person created successfully');
+
+        
 
         // Generate JWT token
         const payload = {
@@ -27,26 +30,11 @@ router.post('/signup', async (req, res) => {
     }
 });
 
-// Login Person
-router.get('/me',authMiddleware, async (req, res) => {
-    try {
-        const userId = req.body.id;
-        const user = await User.findOne(userId);
-        if (!user) {
-            return res.status(401).json({ message: 'Authentication failed. User not found.' });
-        }
-        res.json({message:"fetch succesfully",res:user});
-        
-    } catch (error) {
-        console.error('Login error:', error);
-        res.status(500).json({ message: 'Internal Server Error' });
-    }
-});
 
 router.post('/login', async (req, res) => {
     try {
         const { email, password } = req.body;
-        const user = await User.findOne({email:email});
+        const user = await User.findOne({ email: email });
         if (!user) {
             return res.status(401).json({ message: 'Authentication failed. User not found.' });
         }
@@ -62,7 +50,24 @@ router.post('/login', async (req, res) => {
         console.log('Payload for Token:', JSON.stringify(payload));
         const token = generateToken(payload);
         console.log('Generated Token:', token);
-       res.status(201).json({ response: user, token: token });
+        res.status(201).json({ response: user, token: token });
+    } catch (error) {
+        console.error('Login error:', error);
+        res.status(500).json({ message: 'Internal Server Error' });
+    }
+});
+
+
+router.get('/me', authMiddleware, async (req, res) => {
+    try {
+        const userId = req.user.id;
+
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(401).json({ message: 'Authentication failed. User not found.' });
+        }
+        res.json({ message: "fetch succesfully", res: user });
+
     } catch (error) {
         console.error('Login error:', error);
         res.status(500).json({ message: 'Internal Server Error' });
